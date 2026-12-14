@@ -70,7 +70,7 @@ struct AppleCalibrationMap: NSViewRepresentable {
         let p = session.vertex < ps.count ? ps[max(0,session.vertex)] :
           Point(ps.map(\.x).reduce(0,+)/Double(ps.count), ps.map(\.y).reduce(0,+)/Double(ps.count))
         let current = MKPointAnnotation()
-        current.title = "当前候选 · \(feature.name)"
+        current.title = calibrationMessage("当前候选 · {1}", String(describing: feature.name))
         current.coordinate = coordinate(p)
         map.addAnnotation(current)
       }
@@ -79,12 +79,12 @@ struct AppleCalibrationMap: NSViewRepresentable {
       guard let selection = session.selections[i] else { continue }
       let predicted = coordinate(selection.local)
       let annotation = MKPointAnnotation()
-      annotation.title = "预测 \(i+1) · \(selection.name)"
+      annotation.title = calibrationMessage("预测 {1} · {2}", String(describing: i+1), String(describing: selection.name))
       annotation.coordinate = predicted
       map.addAnnotation(annotation)
       if let observed = selection.coordinate {
         let actual = MKPointAnnotation()
-        actual.title = "观测 \(i+1) · \(selection.name)"
+        actual.title = calibrationMessage("观测 {1} · {2}", String(describing: i+1), String(describing: selection.name))
         actual.coordinate = CLLocationCoordinate2D(latitude: observed.y, longitude: observed.x)
         map.addAnnotation(actual)
         var linePoints = [predicted, actual.coordinate]
@@ -105,21 +105,21 @@ struct AppleCalibrationMap: NSViewRepresentable {
     }
     func mapViewWillStartLoadingMap(_ mapView: MKMapView) {
       DispatchQueue.main.async {
-        self.session.mapStatus = "正在加载 Apple 底图…"
+        self.session.mapStatus = calibrationText("正在加载 Apple 底图…")
         self.session.mapReady = false
         self.session.armed = false
       }
     }
     func mapViewDidFinishLoadingMap(_ mapView: MKMapView) {
-      DispatchQueue.main.async { self.session.mapStatus = "Apple 底图已加载"; self.session.mapReady = true }
+      DispatchQueue.main.async { self.session.mapStatus = calibrationText("Apple 底图已加载"); self.session.mapReady = true }
     }
     func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
       if fullyRendered {
-        DispatchQueue.main.async { self.session.mapStatus = "Apple 底图已绘制"; self.session.mapReady = true }
+        DispatchQueue.main.async { self.session.mapStatus = calibrationText("Apple 底图已绘制"); self.session.mapReady = true }
       }
     }
     func mapView(_ mapView: MKMapView, didFailLoadingMapWithError error: Swift.Error) {
-      DispatchQueue.main.async { self.session.mapStatus = "Apple 底图加载失败，请检查网络"; self.session.mapReady = false }
+      DispatchQueue.main.async { self.session.mapStatus = calibrationText("Apple 底图加载失败，请检查网络"); self.session.mapReady = false }
     }
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
       let color: NSColor = overlay.title == "selected" ? .systemOrange : (overlay.title == "residual" ? .systemRed : .systemTeal)

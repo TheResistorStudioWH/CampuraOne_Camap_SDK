@@ -20,7 +20,7 @@ struct LandmarkSelection {
 @MainActor final class CalibrationSession: ObservableObject {
   @Published var document: CamapDocument?
   @Published var sourceHash = ""
-  @Published var sourceLabel = "打开 CAMAP，或读取学校已发布地图"
+  @Published var sourceLabel = calibrationText("打开 CAMAP，或读取学校已发布地图")
   @Published var frameID = ""
   @Published var selections: [LandmarkSelection?] = [nil, nil, nil]
   @Published var active = 0
@@ -29,10 +29,10 @@ struct LandmarkSelection {
   @Published var vertex = 0
   @Published var search = ""
   @Published var schoolID = "1"
-  @Published var status = "先选择一个锚点，再选择两个分散的验证地标。"
+  @Published var status = calibrationText("先选择一个锚点，再选择两个分散的验证地标。")
   @Published var loading = false
   @Published var mapReady = false
-  @Published var mapStatus = "Apple 底图尚未加载"
+  @Published var mapStatus = calibrationText("Apple 底图尚未加载")
   @Published var satellite = true
   @Published var showDrawing = true
   @Published var showFitted = true
@@ -41,7 +41,7 @@ struct LandmarkSelection {
   // Changing this source assumption clears all observations.
   @Published var sourceIsVerifiedWGS84 = false
 
-  let roles = ["锚点（修正平移）", "验证点 1", "验证点 2"]
+  let roles = [calibrationText("锚点（修正平移）"), calibrationText("验证点 1"), calibrationText("验证点 2")]
   var frame: SpatialFrame? { document?.frames.first { $0.id == frameID } }
   var features: [Feature] { document?.features.filter { $0.frameId == frameID } ?? [] }
   var filteredFeatures: [Feature] {
@@ -71,13 +71,13 @@ struct LandmarkSelection {
 
   func install(_ document: CamapDocument, label: String, hash: String) throws {
     try Camap.validate(document)
-    guard !document.frames.isEmpty else { throw CamapError.invalid("地图没有坐标区域") }
+    guard !document.frames.isEmpty else { throw CamapError.invalid(calibrationText("地图没有坐标区域")) }
     self.document = document
     sourceLabel = label
     sourceHash = hash
     frameID = document.frames[0].id
     reset()
-    status = "已载入 \(document.features.count) 个对象。近似转换仅用于初始候选；请在 Apple 底图点真实对应位置。"
+    status = calibrationMessage("已载入 {1} 个对象。近似转换仅用于初始候选；请在 Apple 底图点真实对应位置。", String(describing: document.features.count))
   }
   func reset() {
     selections = [nil, nil, nil]
@@ -97,11 +97,11 @@ struct LandmarkSelection {
         let doc = try Camap.read(from: url)
         let bytes = try Camap.encode(doc)
         try install(doc, label: url.lastPathComponent, hash: hash(bytes))
-      } catch { status = "打开失败：\(error.localizedDescription)" }
+      } catch { status = calibrationMessage("打开失败：{1}", String(describing: error.localizedDescription)) }
     }
   }
   func loadPublished() {
-    guard let school = Int(schoolID), school > 0 else { status = "请输入有效学校 ID"; return }
+    guard let school = Int(schoolID), school > 0 else { status = calibrationText("请输入有效学校 ID"); return }
     loading = true
     Task {
       defer { loading = false }
@@ -111,10 +111,10 @@ struct LandmarkSelection {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (bytes, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-          throw CamapError.invalid("服务器未返回已发布地图")
+          throw CamapError.invalid(calibrationText("服务器未返回已发布地图"))
         }
-        try install(Camap.decode(bytes), label: "学校 \(school) · 已发布地图", hash: hash(bytes))
-      } catch { status = "读取失败：\(error.localizedDescription)" }
+        try install(Camap.decode(bytes), label: calibrationMessage("学校 {1} · 已发布地图", String(describing: school)), hash: hash(bytes))
+      } catch { status = calibrationMessage("读取失败：{1}", String(describing: error.localizedDescription)) }
     }
   }
   private func hash(_ bytes: Data) -> String {
@@ -126,10 +126,10 @@ struct LandmarkSelection {
     let local = vertex < ps.count ? ps[max(0, vertex)] :
       Point(ps.map(\.x).reduce(0,+) / Double(ps.count), ps.map(\.y).reduce(0,+) / Double(ps.count))
     selections[active] = LandmarkSelection(featureID: feature.id,
-      name: feature.name + (ps.count == 1 ? "" : (vertex < ps.count ? " · 顶点 \(vertex + 1)" : " · 顶点均值中心")),
+      name: feature.name + (ps.count == 1 ? "" : (vertex < ps.count ? calibrationMessage(" · 顶点 {1}", String(describing: vertex + 1)) : calibrationText(" · 顶点均值中心"))),
       local: local)
     armed = false
-    status = "已选 \(roles[active])：\(selections[active]!.name)。请在 Apple 底图找到同一位置。"
+    status = calibrationMessage("已选 {1}：{2}。请在 Apple 底图找到同一位置。", String(describing: roles[active]), String(describing: selections[active]!.name))
   }
   func record(_ coordinate: CLLocationCoordinate2D) {
     guard armed, mapReady, selections[active] != nil,
@@ -138,9 +138,9 @@ struct LandmarkSelection {
     selections[active]?.observedAt = Date()
     armed = false
     if active == 0 && fitted == nil {
-      status = "锚点无法拟合：请核对源坐标系及同名位置（候选与观测不能相差超过 2 公里）。"
+      status = calibrationText("锚点无法拟合：请核对源坐标系及同名位置（候选与观测不能相差超过 2 公里）。")
     } else {
-      status = "\(roles[active]) 已记录。验证点只检查误差，不参与拟合。"
+      status = calibrationMessage("{1} 已记录。验证点只检查误差，不参与拟合。", String(describing: roles[active]))
     }
   }
   func export() {
@@ -152,7 +152,7 @@ struct LandmarkSelection {
         to: doc, frameID: frameID, maximumErrorMeters: maximumError)
       let picker = NSSavePanel()
       picker.allowedContentTypes = [UTType(filenameExtension: "camap") ?? .data]
-      picker.nameFieldStringValue = "校园地图-MapKit校准.camap"
+      picker.nameFieldStringValue = calibrationText("校园地图-MapKit校准.camap")
       guard picker.runModal() == .OK, let url = picker.url else { return }
       // Never overwrite the source implicitly: OS save panel determines destination.
       let bytes = try Camap.encode(result)
@@ -185,14 +185,14 @@ struct LandmarkSelection {
       let reportPicker = NSSavePanel()
       reportPicker.allowedContentTypes = [.json]
       reportPicker.directoryURL = url.deletingLastPathComponent()
-      reportPicker.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + "-校准记录.json"
+      reportPicker.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + calibrationText("-校准记录.json")
       guard reportPicker.runModal() == .OK, let evidenceURL = reportPicker.url else {
-        status = "未选择校准记录保存位置，本次未导出地图"; return
+        status = calibrationText("未选择校准记录保存位置，本次未导出地图"); return
       }
       try encoder.encode(evidence).write(to: evidenceURL, options: .atomic)
       try bytes.write(to: url, options: .atomic)
-      status = "已导出独立 mapkit 绑定和校准记录；原点以外的地图几何、主图 ID 和发布基准均保留。尚未发布。"
-    } catch { status = "导出失败：\(error.localizedDescription)" }
+      status = calibrationText("已导出独立 mapkit 绑定和校准记录；原点以外的地图几何、主图 ID 和发布基准均保留。尚未发布。")
+    } catch { status = calibrationMessage("导出失败：{1}", String(describing: error.localizedDescription)) }
   }
 }
 #endif

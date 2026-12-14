@@ -4,14 +4,15 @@ cd "$(dirname "$0")/../.."
 swift build --disable-sandbox --product CamapMapKitCalibration
 calibration_bin_dir="$(swift build --disable-sandbox --show-bin-path)"
 calibration_app="$PWD/.build/MapKit对点校准.app"
-mkdir -p "$calibration_app/Contents/MacOS"
+mkdir -p "$calibration_app/Contents/MacOS" "$calibration_app/Contents/Resources"
+cp -R "$calibration_bin_dir/CamapKit_CamapMapKitCalibration.bundle" "$calibration_app/Contents/Resources/"
 cp -X "$calibration_bin_dir/CamapMapKitCalibration" "$calibration_app/Contents/MacOS/CamapMapKitCalibration"
 cat > "$calibration_app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>com.campura.camapkit.calibration</string>
-<key>CFBundleName</key><string>MapKit对点校准</string>
+<key>CFBundleName</key><string>MapKit Calibration</string>
 <key>CFBundleExecutable</key><string>CamapMapKitCalibration</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
